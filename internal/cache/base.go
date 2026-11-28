@@ -95,6 +95,8 @@ func CleanCanvas(canvas fyne.Canvas) {
 		overrides.Delete(wid)
 		return true
 	})
+	canvases.Compact()
+	renderers.Compact()
 }
 
 // ResetThemeCaches clears all the svg and text size cache maps
@@ -111,6 +113,7 @@ func destroyExpiredCanvases(now time.Time) {
 		}
 		return true
 	})
+	canvases.Compact()
 }
 
 // destroyExpiredRenderers deletes the renderer from the cache and calls
@@ -124,6 +127,7 @@ func destroyExpiredRenderers(now time.Time) {
 		}
 		return true
 	})
+	renderers.Compact()
 }
 
 type expiringCache struct {

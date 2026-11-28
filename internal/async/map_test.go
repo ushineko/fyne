@@ -99,3 +99,28 @@ func TestMap_CombinedLoad(t *testing.T) {
 	assert.Equal(t, &str, actual)
 	assert.True(t, ok)
 }
+
+// TestMap_CompactKeepsEntries checks that compacting a map that has shrunk
+// keeps every entry left in it, and that the map still takes new ones.
+func TestMap_CompactKeepsEntries(t *testing.T) {
+	m := async.Map[int, int]{}
+	for i := range 5000 {
+		m.Store(i, i*2)
+	}
+	for i := 10; i < 5000; i++ {
+		m.Delete(i)
+	}
+
+	m.Compact()
+
+	assert.Equal(t, 10, m.Len())
+	for i := range 10 {
+		v, ok := m.Load(i)
+		assert.True(t, ok)
+		assert.Equal(t, i*2, v)
+	}
+	m.Store(5000, 1)
+	v, ok := m.Load(5000)
+	assert.True(t, ok)
+	assert.Equal(t, 1, v)
+}
