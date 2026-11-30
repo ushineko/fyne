@@ -200,6 +200,13 @@ func ClearFontCache() {
 	fontGeneration.Add(1)
 	fontCache.Clear()
 	fontCustomCache.Clear()
+	// Parsed fonts are kept one clear longer, so a theme switched back and forth
+	// reuses them, while a font no theme has used since the last clear goes.
+	parsedFontsPrev.Clear()
+	parsedFonts.Range(func(key uint64, ft *font.Font) bool {
+		parsedFontsPrev.Store(key, ft)
+		return true
+	})
 	parsedFonts.Clear()
 
 	runBufferMut.Lock()
@@ -311,6 +318,10 @@ func loadMeasureFont(data fyne.Resource) *font.Face {
 	// Keyed by content, as a theme may return a new resource for the same font on each call.
 	key := maphash.Bytes(parsedFontSeed, content)
 	if ft, ok := parsedFonts.Load(key); ok {
+		return font.NewFace(ft)
+	}
+	if ft, ok := parsedFontsPrev.Load(key); ok {
+		parsedFonts.Store(key, ft)
 		return font.NewFace(ft)
 	}
 	loaded, err := font.ParseTTF(bytes.NewReader(content))
@@ -713,6 +724,13 @@ var (
 	// takes several MB, so parsing per style multiplied that.
 	parsedFonts    async.Map[uint64, *font.Font]
 	parsedFontSeed = maphash.MakeSeed()
+	// parsedFontsPrev holds what parsedFonts held before the last
+	// ClearFontCache. A settings change clears the font cache, and parsing the
+	// default faces again costs milliseconds and megabytes, though the fonts
+	// rarely change: a font used again is taken from here. A font no theme has
+	// used for a whole clear goes, so fonts from a theme switched away from are
+	// freed rather than kept for good.
+	parsedFontsPrev async.Map[uint64, *font.Font]
 )
 
 type noopLogger struct{}
