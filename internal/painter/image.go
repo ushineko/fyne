@@ -48,6 +48,10 @@ func scaleImage(pixels image.Image, scaledW, scaledH int, scale canvas.ImageScal
 	bounds := pixels.Bounds()
 	pixW := int(min(float32(scaledW), float32(bounds.Dx()))) // don't push more pixels than we have to
 	pixH := int(min(float32(scaledH), float32(bounds.Dy()))) // the GL calls will scale this up on GPU.
+	if pixW == bounds.Dx() && pixH == bounds.Dy() && bounds.Min == (image.Point{}) {
+		// No bigger than where it is drawn: resampling to its own size would copy it.
+		return pixels
+	}
 	scaledBounds := image.Rect(0, 0, pixW, pixH)
 	tex := image.NewNRGBA(scaledBounds)
 	switch scale {

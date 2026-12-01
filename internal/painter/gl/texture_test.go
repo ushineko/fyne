@@ -88,3 +88,39 @@ func TestPainter_updateImageTexture(t *testing.T) {
 		assert.False(t, p.updateImageTexture(img, image.Rect(1, 1, 3, 3)))
 	})
 }
+
+// uploadContext records the pixels sent as a whole texture.
+type uploadContext struct {
+	context
+
+	width, height int
+	data          []uint8
+}
+
+func (*uploadContext) ActiveTexture(uint32)                {}
+func (*uploadContext) BindTexture(uint32, Texture)         {}
+func (*uploadContext) CreateTexture() Texture              { return testTexture() }
+func (*uploadContext) GetError() uint32                    { return 0 }
+func (*uploadContext) TexParameteri(uint32, uint32, int32) {}
+
+func (c *uploadContext) TexImage2D(_ uint32, _, width, height int, _, _ uint32, data []uint8) {
+	c.width, c.height = width, height
+	c.data = append([]uint8{}, data[:min(len(data), 4*width*height)]...)
+}
+
+// TestPainter_imgToTexture_SubImage checks that an RGBA image whose rows are
+// spaced as in a larger image, as a sub-image's are, is uploaded as its own
+// pixels, row after row.
+func TestPainter_imgToTexture_SubImage(t *testing.T) {
+	whole := image.NewRGBA(image.Rect(0, 0, 4, 3))
+	for i := range whole.Pix {
+		whole.Pix[i] = uint8(i)
+	}
+	ctx := &uploadContext{}
+	p := &painter{ctx: ctx}
+
+	p.imgToTexture(whole.SubImage(image.Rect(1, 1, 3, 3)), canvas.ImageScaleSmooth)
+
+	assert.Equal(t, []int{2, 2}, []int{ctx.width, ctx.height})
+	assert.Equal(t, []uint8{20, 21, 22, 23, 24, 25, 26, 27, 36, 37, 38, 39, 40, 41, 42, 43}, ctx.data)
+}

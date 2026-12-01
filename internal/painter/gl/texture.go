@@ -137,6 +137,9 @@ func (p *painter) imgToTexture(img image.Image, textureFilter canvas.ImageScale)
 		if len(i.Pix) == 0 { // image is empty
 			return noTexture
 		}
+		if i.Stride != 4*i.Rect.Dx() { // rows spaced as in a larger image, as a sub-image's are
+			return p.imgToTexture(copyToRGBA(i), textureFilter)
+		}
 
 		texture := p.newTexture(textureFilter)
 		p.ctx.TexImage2D(
@@ -151,10 +154,15 @@ func (p *painter) imgToTexture(img image.Image, textureFilter canvas.ImageScale)
 		p.logError()
 		return texture
 	default:
-		rgba := image.NewRGBA(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
-		draw.Draw(rgba, rgba.Rect, img, img.Bounds().Min, draw.Over)
-		return p.imgToTexture(rgba, textureFilter)
+		return p.imgToTexture(copyToRGBA(img), textureFilter)
 	}
+}
+
+// copyToRGBA returns the pixels of img in an RGBA image of rows packed end to end.
+func copyToRGBA(img image.Image) *image.RGBA {
+	rgba := image.NewRGBA(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
+	draw.Draw(rgba, rgba.Rect, img, img.Bounds().Min, draw.Over)
+	return rgba
 }
 
 func (p *painter) newGlImageTexture(obj fyne.CanvasObject) Texture {
