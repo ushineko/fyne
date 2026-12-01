@@ -45,6 +45,15 @@ func refreshNow() time.Time {
 
 // Clean run cache clean task, it should be called on paint events.
 func Clean(canvasRefreshed bool) {
+	CleanReachable(canvasRefreshed, nil)
+}
+
+// CleanReachable is Clean for a driver that can list what its canvases hold.
+// When the canvas caches are swept, roots is asked for the objects at the top
+// of each canvas, and an object registered on one of those canvases that none
+// of them leads to any more is dropped then, with its renderer, rather than a
+// minute after it was last drawn.
+func CleanReachable(canvasRefreshed bool, roots func() map[fyne.Canvas][]fyne.CanvasObject) {
 	now := refreshNow()
 	// do not run clean task too fast
 	if now.Sub(lastClean) < cacheCleanCooldown {
@@ -64,6 +73,9 @@ func Clean(canvasRefreshed bool) {
 	destroyExpiredFontMetrics(now)
 	destroyExpiredBlurKernels(now)
 	if canvasRefreshed {
+		if roots != nil {
+			destroyUnreachable(roots())
+		}
 		// Destroy renderers on canvas refresh to avoid flickering screen.
 		destroyExpiredRenderers(now)
 		// canvases cache should be invalidated only on canvas refresh, otherwise there wouldn't
@@ -77,28 +89,31 @@ func Clean(canvasRefreshed bool) {
 // canvas. Usually used to free all objects from a closing windows.
 func CleanCanvas(canvas fyne.Canvas) {
 	canvases.Range(func(obj fyne.CanvasObject, cinfo *canvasInfo) bool {
-		if cinfo.canvas != canvas {
-			return true
+		if cinfo.canvas == canvas {
+			dropObject(obj, cinfo)
 		}
-
-		cinfo.replaced.Store(true)
-		canvases.Delete(obj)
-
-		wid, ok := obj.(fyne.Widget)
-		if !ok {
-			return true
-		}
-		rinfo, ok := renderers.LoadAndDelete(wid)
-		if !ok {
-			return true
-		}
-		rinfo.destroyed.Store(true)
-		rinfo.renderer.Destroy()
-		overrides.Delete(wid)
 		return true
 	})
 	canvases.Compact()
 	renderers.Compact()
+}
+
+// dropObject removes an object from its canvas and destroys its renderer.
+func dropObject(obj fyne.CanvasObject, cinfo *canvasInfo) {
+	cinfo.replaced.Store(true)
+	canvases.Delete(obj)
+
+	wid, ok := obj.(fyne.Widget)
+	if !ok {
+		return
+	}
+	rinfo, ok := renderers.LoadAndDelete(wid)
+	if !ok {
+		return
+	}
+	rinfo.destroyed.Store(true)
+	rinfo.renderer.Destroy()
+	overrides.Delete(wid)
 }
 
 // ResetThemeCaches clears all the svg and text size cache maps

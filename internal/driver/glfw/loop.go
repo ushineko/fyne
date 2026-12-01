@@ -80,7 +80,21 @@ func (d *gLDriver) drawSingleFrame() {
 			w.markCacheAlive()
 		}
 	}
-	cache.Clean(refreshed)
+	cache.CleanReachable(refreshed, d.canvasRoots)
+}
+
+// canvasRoots returns the objects at the top of each open window's canvas, so
+// the cache can drop objects that were taken out of a window.
+func (d *gLDriver) canvasRoots() map[fyne.Canvas][]fyne.CanvasObject {
+	roots := make(map[fyne.Canvas][]fyne.CanvasObject)
+	for _, win := range d.AllWindows() {
+		w, _ := win.(*window)
+		if w == nil || w.closing || w.canvas == nil {
+			continue
+		}
+		roots[w.canvas] = w.canvas.Roots()
+	}
+	return roots
 }
 
 func (w *window) markCacheAlive() {

@@ -367,6 +367,23 @@ func (c *Canvas) Unfocus() {
 	}
 }
 
+// Roots returns the objects at the top of the canvas's trees: its content,
+// window head, menu and overlays. Every object the canvas registers is in one of them.
+func (c *Canvas) Roots() []fyne.CanvasObject {
+	var roots []fyne.CanvasObject
+	for _, tree := range []*renderCacheTree{c.contentTree, c.mWindowHeadTree, c.menuTree} {
+		if tree != nil && tree.root != nil && tree.root.obj != nil {
+			roots = append(roots, tree.root.obj)
+		}
+	}
+	for _, tree := range c.overlays.renderCaches {
+		if tree != nil && tree.root != nil && tree.root.obj != nil {
+			roots = append(roots, tree.root.obj)
+		}
+	}
+	return roots
+}
+
 // WalkTrees walks over the trees.
 func (c *Canvas) WalkTrees(
 	beforeChildren func(*RenderCacheNode, fyne.Position),

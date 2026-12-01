@@ -62,6 +62,15 @@ func CachedRenderer(wid fyne.Widget) (fyne.WidgetRenderer, bool) {
 }
 
 func cachedRendererInfo(wid fyne.Widget) *rendererInfo {
+	rinfo := peekRendererInfo(wid)
+	if rinfo != nil {
+		rinfo.setAlive()
+	}
+	return rinfo
+}
+
+// peekRendererInfo looks up a widget's cached renderer without keeping it alive.
+func peekRendererInfo(wid fyne.Widget) *rendererInfo {
 	if wid == nil {
 		return nil
 	}
@@ -76,8 +85,6 @@ func cachedRendererInfo(wid fyne.Widget) *rendererInfo {
 	if !ok {
 		return nil
 	}
-
-	rinfo.setAlive()
 	return rinfo
 }
 
