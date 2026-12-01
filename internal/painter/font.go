@@ -92,13 +92,14 @@ func lookupRuneFont(r rune, family string, aspect font.Aspect) *font.Face {
 	return fm.ResolveFace(r)
 }
 
+// lookupFaces sets up the font map for a text style: the theme's font, then the
+// default font, the additional fonts and the system font for the locale as
+// fallbacks. Only the theme's font is loaded now; each fallback is loaded the
+// first time a rune is missing from the faces before it (see ResolveFace).
 func lookupFaces(t, fallback fyne.Resource, additional []fyne.Resource, family string, style fyne.TextStyle) (faces *dynamicFontMap) {
-	f1 := loadMeasureFont(t)
-	if t == fallback {
-		faces = &dynamicFontMap{family: family, faces: []*font.Face{f1}}
-	} else {
-		f2 := loadMeasureFont(fallback)
-		faces = &dynamicFontMap{family: family, faces: []*font.Face{f1, f2}}
+	faces = &dynamicFontMap{family: family, faces: []*font.Face{loadMeasureFont(t)}, fixed: 1}
+	if t != fallback {
+		faces.pending = append(faces.pending, func() *font.Face { return loadMeasureFont(fallback) })
 	}
 
 	aspect := font.Aspect{Style: font.StyleNormal}
@@ -110,14 +111,9 @@ func lookupFaces(t, fallback fyne.Resource, additional []fyne.Resource, family s
 	}
 
 	for _, added := range additional {
-		faces.addFace(loadMeasureFont(added))
+		faces.pending = append(faces.pending, func() *font.Face { return loadMeasureFont(added) })
 	}
-
-	local := lookupLangFont(family, aspect)
-	if local != nil {
-		faces.addFace(local)
-	}
-	faces.fixed = len(faces.faces)
+	faces.pending = append(faces.pending, func() *font.Face { return lookupLangFont(family, aspect) })
 
 	return faces
 }
@@ -741,10 +737,28 @@ type dynamicFontMap struct {
 	faces  []*font.Face
 	family string
 	fixed  int // how many of faces were set up with the map, before lookups added any
+
+	// pending loads the fallbacks set up with the map that are not loaded yet,
+	// in order. A parsed font costs megabytes, and most text never needs a
+	// fallback, so each is loaded only when a rune is missing from every face
+	// before it.
+	pending []func() *font.Face
 }
 
 func (d *dynamicFontMap) ResolveFace(r rune) *font.Face {
 	for _, f := range d.faces {
+		if _, ok := f.NominalGlyph(r); ok {
+			return f
+		}
+	}
+	for len(d.pending) > 0 {
+		f := d.pending[0]()
+		d.pending = d.pending[1:]
+		if f == nil {
+			continue
+		}
+		d.addFace(f)
+		d.fixed++
 		if _, ok := f.NominalGlyph(r); ok {
 			return f
 		}
