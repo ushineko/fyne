@@ -124,3 +124,15 @@ func TestPainter_imgToTexture_SubImage(t *testing.T) {
 	assert.Equal(t, []int{2, 2}, []int{ctx.width, ctx.height})
 	assert.Equal(t, []uint8{20, 21, 22, 23, 24, 25, 26, 27, 36, 37, 38, 39, 40, 41, 42, 43}, ctx.data)
 }
+
+// TestPainter_imgToTexture_ShortPixels checks that an RGBA image whose pixel
+// slice is shorter than its size needs is not uploaded: GL would read past the
+// end of the slice.
+func TestPainter_imgToTexture_ShortPixels(t *testing.T) {
+	short := &image.RGBA{Pix: make([]uint8, 4*4*2), Stride: 4 * 4, Rect: image.Rect(0, 0, 4, 3)}
+	ctx := &uploadContext{}
+	p := &painter{ctx: ctx}
+
+	assert.Equal(t, noTexture, p.imgToTexture(short, canvas.ImageScaleSmooth))
+	assert.Nil(t, ctx.data, "the short image was uploaded")
+}

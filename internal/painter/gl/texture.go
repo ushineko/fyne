@@ -140,6 +140,10 @@ func (p *painter) imgToTexture(img image.Image, textureFilter canvas.ImageScale)
 		if i.Stride != 4*i.Rect.Dx() { // rows spaced as in a larger image, as a sub-image's are
 			return p.imgToTexture(copyToRGBA(i), textureFilter)
 		}
+		if len(i.Pix) < i.Stride*i.Rect.Dy() { // GL would read past the end of the slice
+			fyne.LogError(fmt.Sprintf("Image of %v has %d bytes of pixels, fewer than its size needs", i.Rect.Size(), len(i.Pix)), nil)
+			return noTexture
+		}
 
 		texture := p.newTexture(textureFilter)
 		p.ctx.TexImage2D(
