@@ -48,3 +48,20 @@ func TestNewPresentGateReadyByDefault(t *testing.T) {
 		t.Fatal("newPresentGate().ready() = false, want true")
 	}
 }
+
+// stuckGate waits for a frame that is never reported done.
+type stuckGate struct{ isReady bool }
+
+func (g *stuckGate) ready() bool   { return g.isReady }
+func (g *stuckGate) requestFrame() { g.isReady = false }
+func (g *stuckGate) markReady()    { g.isReady = true }
+func (g *stuckGate) free()         {}
+
+func TestARefreshStopsWaitingForAnOldFrame(t *testing.T) {
+	gate := &stuckGate{}
+	w := &window{frame: gate, canvas: newCanvas()}
+	w.processRefresh()
+	if !gate.ready() {
+		t.Fatal("a window told to redraw still waits for a frame from before")
+	}
+}

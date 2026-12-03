@@ -366,6 +366,11 @@ func (w *window) processFrameSized(width, height int) {
 }
 
 func (w *window) processRefresh() {
+	// GLFW asks for a redraw when the surface was configured afresh. A frame
+	// requested before that may never be reported done: its surface was taken
+	// off the screen, as when a monitor went. Waiting for it would leave the
+	// window blank until it was next focused.
+	w.frame.markReady()
 	refreshWindow(w)
 }
 
